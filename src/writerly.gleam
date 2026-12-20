@@ -36,6 +36,7 @@ pub type Writerly {
 
 /// An error encountered while parsing Writerly source.
 pub type ParseError {
+  LeadingTab(blame: Blame)
   BadTag(blame: Blame, bad_name: String)
   BadKey(blame: Blame, bad_key: String)
   IndentationTooLarge(
@@ -474,6 +475,7 @@ type Encounter {
     higher_indent: Int,
   )
   EncounteredLowerIndent(blame: Blame, indent: Int, suffix: String)
+  EncounteredLeadingTab(blame: Blame)
   EncounteredTextLine(blame: Blame, suffix: String)
   EncounteredTagLine(blame: Blame, suffix: String)
   EncounteredCommentLine(blame: Blame, suffix: String)
@@ -482,6 +484,7 @@ type Encounter {
 
 fn nonempty_suffix_encounter(blame: Blame, suffix: String) -> Encounter {
   case suffix {
+    "\t" <> _ -> EncounteredLeadingTab(blame)
     "|>" <> _ -> EncounteredTagLine(blame |> bl.set_anchored, suffix)
     "!!" <> _ -> EncounteredCommentLine(blame, suffix)
     "```" <> _ -> EncounteredCodeFence(blame, suffix)
@@ -572,6 +575,17 @@ fn parse_comment_lines_at_indent(
   }
 }
 
+fn split_attribute(
+  content: String,
+  rgxs: OurRegexes,
+) -> Result(#(String, String), Nil) {
+  use #(key, value) <- result.try(string.split_once(content, "="))
+  case regexp.check(rgxs.is_valid_key, key) {
+    True -> Ok(#(key, value))
+    False -> Error(Nil)
+  }
+}
+
 fn parse_attrs_at_indent(
   indent: Int,
   head: InputLines,
@@ -612,16 +626,9 @@ fn parse_attrs_at_indent(
   assert !string.starts_with(suffix, "!!")
   assert !string.starts_with(suffix, "|>")
 
-  use #(key, val) <- on.error_ok(suffix |> string.split_once("="), fn(_) {
+  use #(key, val) <- on.error_ok(split_attribute(suffix, rgxs), fn(_) {
     Ok(#([], encounter, rest))
   })
-
-  use <- on.true_false(
-    key == ""
-      || string.contains(key, " ")
-      || !regexp.check(rgxs.is_valid_key, key),
-    fn() { Ok(#([], encounter, rest)) },
-  )
 
   use val <- on.ok(parse_attribute_value(blame, val))
   let attr = Attr(blame, key, val)
@@ -674,6 +681,8 @@ fn parse_writerlys_at_indent_from_encounter(
       }
       Ok(#(s1, s2, encounter, rest))
     }
+
+    EncounteredLeadingTab(blame) -> Error(LeadingTab(blame))
 
     EncounteredNonMod4Indent(blame, _, suffix) -> {
       Error(IndentationNotMultipleOfFour(blame, suffix))
@@ -1009,10 +1018,10 @@ fn our_regexes() -> OurRegexes {
   let assert Ok(is_valid_key) =
     regexp.from_string("^[a-zA-Z_][-a-zA-Z0-9._:]*$")
   let assert Ok(includes_bol_te_escape) =
-    regexp.from_string("^\\\\+(\\s|!!|```)")
+    regexp.from_string("^\\\\+(\\s|!!|[|]>|```)")
   let assert Ok(includes_bol_cb_escape) = regexp.from_string("^\\\\+(```)")
   let assert Ok(requires_bol_te_escape) =
-    regexp.from_string("^\\\\*(\\s|!!|```)")
+    regexp.from_string("^\\\\*(\\s|!!|[|]>|```)")
   let assert Ok(requires_bol_cb_escape) = regexp.from_string("^\\\\*(```)")
   let assert Ok(unescaped_ampersand) =
     regexp.from_string("(?<!\\\\)(\\\\\\\\)*(&)")
@@ -1388,19 +1397,13 @@ fn attrs_to_output_lines(
   attrs |> list.try_map(attr_to_output_line(_, indentation))
 }
 
-fn first_child_is_blurb_and_first_line_of_blurb_could_be_read_as_attr_value_pair(
+fn first_paragraph_needs_separator(
   nodes: List(Writerly),
+  rgxs: OurRegexes,
 ) -> Bool {
   case nodes {
-    [Paragraph(_, [first, ..]), ..] -> {
-      case string.split_once(first.content, "=") {
-        Error(_) -> False
-        Ok(#(before, _)) -> {
-          let before = string.trim(before)
-          !string.contains(before, " ") && before != ""
-        }
-      }
-    }
+    [Paragraph(_, [first, ..]), ..] ->
+      result.is_ok(split_attribute(first.content, rgxs))
     _ -> False
   }
 }
@@ -1471,11 +1474,7 @@ fn writerly_to_output_lines_internal(
         ))
         |> result.map(list.flatten),
       )
-      let buffer_lines = case
-        first_child_is_blurb_and_first_line_of_blurb_could_be_read_as_attr_value_pair(
-          children,
-        )
-      {
+      let buffer_lines = case first_paragraph_needs_separator(children, rgxs) {
         True -> {
           let blame = case annotate_blames {
             False -> blame |> bl.clear_comments

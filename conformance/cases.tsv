@@ -1,0 +1,45 @@
+valid/attributes/padding-100.wly	tag attribute
+valid/attributes/empty-100.wly	tag attribute
+valid/attributes/comment-100.wly	tag attribute_comment
+invalid/attributes/padding-101.wly	invalid
+invalid/attributes/empty-101.wly	invalid
+invalid/attributes/comment-101.wly	invalid
+valid/attributes/list.wly	tag attribute attribute_comment attribute attribute
+valid/attributes/after-blank.wly	tag attribute blank text
+valid/attributes/not-a-key.wly	tag text text
+valid/attributes/body-comment.wly	tag text comment
+valid/tags/special.wly	tag tag tag
+valid/tags/nesting.wly	tag tag text tag text
+invalid/tags/empty.wly	invalid
+invalid/tags/invalid.wly	invalid
+invalid/indentation/partial.wly	invalid
+invalid/indentation/jump.wly	invalid
+invalid/indentation/tab.wly	invalid
+invalid/indentation/tab-only.wly	invalid
+invalid/indentation/nested-tab.wly	invalid
+valid/indentation/space-only.wly	text blank text
+valid/escapes/prefixes.wly	text text text text text text
+valid/code-blocks/language.wly	opening closing
+valid/code-blocks/annotations.wly	opening closing
+valid/code-blocks/escaped.wly	opening closing
+valid/code-blocks/even.wly	opening closing
+valid/code-blocks/spaces.wly	opening closing
+valid/code-blocks/padding.wly	opening closing
+valid/code-blocks/trimmed.wly	opening closing
+invalid/code-blocks/leading-space.wly	invalid
+invalid/code-blocks/bad-key.wly	invalid
+invalid/code-blocks/empty-key.wly	invalid
+invalid/code-blocks/double.wly	invalid
+invalid/code-blocks/bad-even.wly	invalid
+invalid/code-blocks/excess.wly	invalid
+valid/code-blocks/body.wly	opening code code code code closing text
+valid/code-blocks/nested.wly	tag opening code code closing
+invalid/code-blocks/dedent.wly	invalid
+invalid/code-blocks/unclosed.wly	invalid
+invalid/code-blocks/annotated-close.wly	invalid
+valid/code-blocks/backslash.wly	opening closing
+valid/code-blocks/empty.wly	opening closing
+valid/attributes/escaped-padding.wly	tag attribute
+invalid/attributes/tab-padding.wly	invalid
+invalid/attributes/comment-only.wly	invalid
+invalid/code-blocks/padded-middle.wly	invalid

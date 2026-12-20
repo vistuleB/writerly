@@ -23,9 +23,14 @@ VXML into target-specific structure. The
 [VXML Pipeline](https://hex.pm/packages/vxml_pipeline) package provides
 desugaring support.
 
-The
-[Writerly extension for VS Code](https://marketplace.visualstudio.com/items?itemName=TabbyNotes.writerly-vscode-extension)
-provides syntax highlighting, diagnostics, and document navigation.
+### Editor support
+
+Writerly extensions for
+[VS Code](https://marketplace.visualstudio.com/items?itemName=TabbyNotes.writerly-vscode-extension)
+and [Sublime Text 4](https://github.com/vistuleB/writerly-sublime#installation)
+provide syntax highlighting, diagnostics, and navigation across `.wly` files.
+The [latest Sublime Text release](https://github.com/vistuleB/writerly-sublime/releases/latest)
+includes a ready-to-install `Writerly.sublime-package`.
 
 ### Example
 
@@ -80,11 +85,12 @@ blank lines are represented by their own node type in the parsed AST.
 
 ### Beginning-of-line escape sequences
 
-Indentation, `!!`, and triple backticks have structural meaning at the start
+Indentation, `|>`, `!!`, and triple backticks have structural meaning at the start
 of a line. Prefix them with a backslash when they should instead be text:
 
 ````writerly
 \   text beginning with spaces
+\|> literal text
 \!! text, not a comment
 \```text, not a code fence
 ````
@@ -167,12 +173,31 @@ pub fn assemble_lines(path: String) {
 
 ### VXML representation
 
-The conversion to VXML uses ordinary VXML element and text nodes, with three
-reserved element names:
+Writerly permits all three of the following names as ordinary tags in
+`.wly` source. They have a reserved meaning when converting VXML back to
+Writerly.
 
-- `WriterlyBlankLine` represents a semantic blank line;
-- `WriterlyCodeBlock` represents a fenced code block;
+- `WriterlyBlankLine` represents a semantic blank line.
+- `WriterlyCodeBlock` represents a fenced code block.
 - `WriterlyComment` represents a comment block.
+
+For example, parsing `|> WriterlyBlankLine` and serializing the resulting
+Writerly tree directly gives back `|> WriterlyBlankLine`. If you convert
+the tree to VXML first, the explicit tag and an actual blank line produce
+the same VXML element. Converting that element back to Writerly gives a
+blank line.
+
+The parser also accepts an explicit tag with children.
+
+```writerly
+|> WriterlyBlankLine
+    hello
+```
+
+This example converts to VXML successfully. Converting back returns
+`Error(MalformedBlankLine(...))` because a VXML blank line must have
+neither attributes nor children. If you need an explicit tag to survive
+a round trip through VXML, choose a name outside the three listed above.
 
 The synthetic attribute `WriterlyCodeBlockInfoStringPrefix` stores the
 nonempty, unmarked prefix of a code fence's info string: the part before its
@@ -283,10 +308,11 @@ remain text. Projects interpret them later through desugaring. The
 [VXML Pipeline](https://hex.pm/packages/vxml_pipeline) package supplies shared
 handle desugarers.
 
-The
-[Writerly extension for VS Code](https://github.com/vistuleB/writerly-vscode-extension#handles)
-provides navigation, completion, rename support, and diagnostics for handles
-that follow the same grammar.
+In both [VS Code](https://github.com/vistuleB/writerly-vscode-extension)
+and [Sublime Text](https://github.com/vistuleB/writerly-sublime#handles-and-files),
+you can type `>>` to see available handles, jump between definitions and
+usages, and rename a handle across a document tree. Both extensions flag
+unresolved references and duplicate definitions.
 
 ### Inline formatting
 
@@ -339,6 +365,13 @@ A Writerly document is a sequence of lines. Its structural indentation is made
 of spaces and must be a multiple of four. A child is indented exactly four
 spaces farther than its parent. Unexpected deeper indentation is an error.
 
+A tab immediately after structural indentation (including at column one)
+raises `LeadingTab`, even on a line containing only a tab. To begin prose
+with a literal tab, type a backslash followed by the actual tab character,
+just as you would escape a leading space. The two characters `\t` in a
+`.wly` file do not stand for a tab. Tabs within prose, in attribute values,
+and in the contents of fenced code blocks need no such escape.
+
 Writerly documents conventionally use the `.wly` filename extension.
 
 ### Line classification
@@ -354,8 +387,8 @@ to that position:
    and three initial backticks open a fenced code block.
 4. Any other nonempty line is paragraph text.
 
-A beginning-of-line escape suppresses recognition of comment and code-fence
-markers and permits content to begin with otherwise structural spaces.
+A beginning-of-line escape suppresses recognition of element, comment and code-fence
+markers and permits text to begin with literal spaces or tabs.
 
 ### Elements
 
@@ -398,9 +431,11 @@ after the `=` are preserved as part of the value, up to a maximum of 100.
 More than 100 leading spaces or tabs is a parsing error. Trailing spaces and
 tabs are trimmed. Empty values are allowed.
 
-Attribute parsing stops at the first line that is not a valid attribute. If an
-element's first text line resembles an attribute, insert a blank line before
-it:
+When an element's first child is a paragraph, the serializer inserts a blank
+line before it if its first line contains `=` and the exact text before the
+first `=` matches the key grammar above. The key is checked without trimming.
+Thus `equation=a+b` needs a separator, while `equation =a+b` and `1=x` do not.
+Use the same blank line when writing such a paragraph by hand.
 
 ```writerly
 |> Example
@@ -418,16 +453,21 @@ Leading spaces in text content cannot be written directly because leading
 spaces normally express structural indentation. To preserve them, place a
 backslash immediately after the line's structural indentation. The backslash
 is removed while the spaces following it are retained. The same escape allows
-text to begin with `!!` or triple backticks:
+text to begin with `|>`, `!!` or triple backticks:
 
 ```writerly
 \    text beginning with spaces
+\|> Example
 \!! text, not a comment
 \``` text, not a code fence
 ```
 
 Exactly one escape backslash is removed. Further backslashes remain part of
-the text. The serializer inserts one escape when required.
+the text. The serializer adds one backslash before any run of zero or more
+backslashes followed by a structural marker at the start of paragraph text.
+For example, literal `|> Example` serializes as `\|> Example`, and literal
+`\|> Example` serializes as `\\|> Example`. Inside fenced code blocks, `|>`
+and preceding backslashes are literal.
 
 ### Blank lines
 
@@ -661,3 +701,8 @@ Parsing and conversion produce the following serialized VXML:
 The in-memory VXML additionally associates a `Blame` value with every element,
 attribute, text node, and text line. The serialized form above omits those
 values.
+
+## Syntax conformance
+
+The [shared syntax cases](https://github.com/vistuleB/writerly/blob/v0.7.0/conformance/README.md) cover the reference parser,
+serializer and editor implementations. Run `gleam test` to check the reference implementation.

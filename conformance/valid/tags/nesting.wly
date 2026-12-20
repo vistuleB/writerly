@@ -1,0 +1,5 @@
+|> :Root
+    |> A.b
+        text
+    |> B
+end

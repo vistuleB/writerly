@@ -194,6 +194,41 @@ pub fn parser_rejects_indentation_not_divisible_by_four_test() {
     wl.string_to_writerly("|> Book\n  too shallow", "doc")
 }
 
+pub fn unescaped_leading_tab_test() {
+  list.each(
+    ["\ttext", "\t", "\t|> Tag", "first\n\tsecond", "|> Tag\n    text\n\tend"],
+    fn(source) {
+      let assert Error(wl.LeadingTab(_)) = wl.string_to_writerlys(source, "doc")
+      Nil
+    },
+  )
+  let assert Error(wl.LeadingTab(Src(_, "doc", 3, 5, _))) =
+    wl.string_to_writerly("|> Book\n    key=value\n    \ttext", "doc")
+}
+
+pub fn leading_tab_escape_round_trip_test() {
+  let source = "|> Book\n    \\\ttext\n    \\\\\tmore\n    a\tb\n    \\\t"
+  let assert Ok(parsed) = wl.string_to_writerly(source, "doc")
+  let assert wl.Tag(
+    _,
+    "Book",
+    [],
+    [
+      Paragraph(
+        _,
+        [Line(_, "\ttext"), Line(_, "\\\tmore"), Line(_, "a\tb"), Line(_, "\t")],
+      ),
+    ],
+  ) = parsed
+  wl.writerly_to_string(parsed) |> should.equal(Ok(source))
+}
+
+pub fn tabs_in_fenced_code_test() {
+  let source = "|> Book\n    ```\n    \tcode\n    ```"
+  let assert Ok(parsed) = wl.string_to_writerly(source, "doc")
+  wl.writerly_to_string(parsed) |> should.equal(Ok(source))
+}
+
 pub fn parser_rejects_skipped_indentation_levels_test() {
   let assert Error(wl.IndentationTooLarge(_, _, _, _)) =
     wl.string_to_writerly("|> Book\n        too deep", "doc")
@@ -260,6 +295,61 @@ pub fn vxml_text_node_converts_to_writerly_paragraph_test() {
       ),
     ),
   )
+}
+
+pub fn paragraph_attribute_separator_test() {
+  let prefix = "|> Book\n    existing=yes\n"
+  list.each(
+    [
+      #("a=", True),
+      #("_a-1.b:c=x=y", True),
+      #("key=" <> string.repeat(" ", 101) <> "x", True),
+      #("1=x", False),
+      #(":key=x", False),
+      #("a =x", False),
+      #("a\tb=x", False),
+      #("a+b=x", False),
+      #("=x", False),
+    ],
+    fn(example) {
+      let #(text, needs_separator) = example
+      let tag =
+        wl.Tag(no_blame, "Book", [Attr(no_blame, "existing", "yes")], [
+          Paragraph(no_blame, [Line(no_blame, text)]),
+        ])
+      let separator = case needs_separator {
+        True -> "\n"
+        False -> ""
+      }
+      let assert Ok(source) = wl.writerly_to_string(tag)
+      source |> should.equal(prefix <> separator <> "    " <> text)
+      let assert Ok(parsed) = wl.string_to_writerly(source, "doc")
+      wl.writerly_to_string(parsed) |> should.equal(Ok(source))
+    },
+  )
+}
+
+pub fn escaped_element_marker_test() {
+  let source = "|> Book\n    \\|> Child\n    \\\\|>x\n    \\|>\n    |> Real"
+  let assert Ok(parsed) = wl.string_to_writerly(source, "doc")
+  let assert wl.Tag(
+    _,
+    "Book",
+    [],
+    [
+      Paragraph(_, [Line(_, "|> Child"), Line(_, "\\|>x"), Line(_, "|>")]),
+      wl.Tag(_, "Real", [], []),
+    ],
+  ) = parsed
+  wl.writerly_to_string(parsed) |> should.equal(Ok(source))
+}
+
+pub fn literal_element_markers_in_code_test() {
+  let source = "```\n|> Child\n\\|> Child\n```"
+  let assert Ok(parsed) = wl.string_to_writerly(source, "doc")
+  let assert wl.CodeBlock(_, _, [Line(_, "|> Child"), Line(_, "\\|> Child")]) =
+    parsed
+  wl.writerly_to_string(parsed) |> should.equal(Ok(source))
 }
 
 pub fn round_trip_preserves_escaped_code_fences_test() {
