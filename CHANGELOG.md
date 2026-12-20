@@ -4,6 +4,11 @@ Dates follow [Hex publication history](https://hex.pm/packages/writerly) in UTC.
 The release links point to the published packages because several early Git tags
 precede the corresponding version bump.
 
+## [0.7.1](https://hex.pm/packages/writerly/0.7.1) — 2026-12-20
+
+- `input_lines_to_writerlys` and `string_to_writerlys` now preserve trailing
+  blank lines as top-level nodes. Single-root parsing is unchanged.
+
 ## [0.7.0](https://hex.pm/packages/writerly/0.7.0) — 2026-12-20
 
 - **Breaking change.** An unescaped tab at the start of a prose line now

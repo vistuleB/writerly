@@ -1037,13 +1037,17 @@ fn our_regexes() -> OurRegexes {
   )
 }
 
-/// Parses input lines into zero or more top-level Writerly nodes.
+/// Parses input lines into top-level nodes, including trailing blank lines.
 pub fn input_lines_to_writerlys(
   lines: InputLines,
 ) -> Result(List(Writerly), ParseError) {
   let rgxs = our_regexes()
-  use #(writerlys, _, _, _) <- on.ok(parse_writerlys_at_indent(0, lines, rgxs))
-  Ok(writerlys)
+  use #(writerlys, trailing_blanks, _, _) <- on.ok(parse_writerlys_at_indent(
+    0,
+    lines,
+    rgxs,
+  ))
+  Ok(list.append(writerlys, trailing_blanks))
 }
 
 fn is_not_blank_line(w: Writerly) -> Bool {

@@ -155,6 +155,7 @@ pub fn parser_preserves_paragraph_source_blame_test() {
           ]),
         ],
       ),
+      wl.BlankLine(Src([], "test1.wly", 4, 1, Movable)),
     ]),
   )
 }
@@ -250,6 +251,16 @@ pub fn parser_rejects_annotated_closing_code_fences_test() {
 pub fn parser_rejects_invalid_code_block_attribute_keys_test() {
   let assert Error(wl.BadKey(_, "bad key")) =
     wl.string_to_writerly("|> Book\n    ```gleam&bad key=value\n    ```", "doc")
+}
+
+pub fn plural_parser_keeps_trailing_blanks_at_the_top_level_test() {
+  let source = "|> Book\n    |> Section\n        Text\n\n"
+  let assert Ok([book, wl.BlankLine(_), wl.BlankLine(_)] as nodes) =
+    wl.string_to_writerlys(source, "doc")
+  assert wl.writerlys_to_string(nodes) == Ok(source)
+  assert wl.string_to_writerly(source, "doc") == Ok(book)
+  let assert Ok([wl.BlankLine(_), wl.BlankLine(_)]) =
+    wl.string_to_writerlys("\n", "doc")
 }
 
 pub fn single_root_parser_reports_missing_and_nonunique_roots_test() {

@@ -124,8 +124,9 @@ pub fn parse(source: String, source_path: String) {
 
 `input_lines_to_vxml` preserves source provenance through VXML `Blame` values.
 The lower-level `string_to_writerlys` and `input_lines_to_writerlys` functions
-are available when a source contains multiple top-level nodes; convert their
-results with `writerlys_to_vxmls`.
+preserve all top-level nodes, including trailing blank lines. A final newline
+produces a final `BlankLine`. Convert the resulting list with `writerlys_to_vxmls`.
+The single-root functions ignore top-level blank lines.
 
 ### Multi-file documents
 
